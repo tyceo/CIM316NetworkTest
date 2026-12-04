@@ -18,6 +18,7 @@ public class SwordDetection : MonoBehaviour
             if (sword.NetworkObject != null)
             {
                 npc.RequestElimination(sword.NetworkObject);
+                sword.GetComponent<GuitarAudioController>()?.RequestImpact(npc.NetworkObject);
             }
 
             return;
@@ -32,6 +33,7 @@ public class SwordDetection : MonoBehaviour
             sword.NetworkObject.OwnerClientId != localPlayer.OwnerClientId)
         {
             elimination.RequestElimination(sword.NetworkObject);
+            sword.GetComponent<GuitarAudioController>()?.RequestImpact(elimination.NetworkObject);
         }
         else
         {
