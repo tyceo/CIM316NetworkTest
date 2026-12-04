@@ -741,15 +741,27 @@ public class MinigameManager : NetworkBehaviour
 
         if (spawnedSword == null) return;
 
-        NetworkObject networkObject = spawnedSword.GetComponent<NetworkObject>();
+        MinigameSword minigameSword = spawnedSword.GetComponent<MinigameSword>();
 
-        if (networkObject != null && networkObject.IsSpawned)
+        if (minigameSword != null)
         {
-            networkObject.Despawn(true);
+            minigameSword.RequestOwnerDespawn();
         }
         else
         {
-            Destroy(spawnedSword);
+            NetworkObject networkObject = spawnedSword.GetComponent<NetworkObject>();
+
+            if (networkObject != null && networkObject.IsSpawned)
+            {
+                if (networkObject.IsOwner)
+                {
+                    networkObject.Despawn(true);
+                }
+            }
+            else
+            {
+                Destroy(spawnedSword);
+            }
         }
 
         spawnedSword = null;
@@ -1030,8 +1042,8 @@ public class MinigameManager : NetworkBehaviour
 
         int competitorsRemaining = totalCompetitors - eliminatedCompetitors;
 
-        // Check if competitors were eliminated in timed elimination minigames.
-        if ((currentMinigame.Value == 2 || currentMinigame.Value == 4) && 
+        // Check if competitors were eliminated in elimination-based minigames.
+        if ((currentMinigame.Value == 1 || currentMinigame.Value == 2 || currentMinigame.Value == 4) && 
             eliminatedCompetitors > lastEliminatedCount &&
             eliminatedCompetitors > 0)
         {
@@ -1344,7 +1356,9 @@ public class MinigameManager : NetworkBehaviour
 
         for (int i = 0; i < allPlayers.Length; i++)
         {
-            if (IsHumanMarkedEliminated(allPlayers[i]))
+            if (allPlayers[i] == null ||
+                allPlayers[i].NetworkObject == null ||
+                !allPlayers[i].NetworkObject.IsSpawned)
             {
                 continue;
             }
@@ -1420,6 +1434,13 @@ public class MinigameManager : NetworkBehaviour
     [Rpc(SendTo.Everyone)]
     private void ResetAllPlayersRpc()
     {
+        XRINetworkPlayer localPlayer = XRINetworkPlayer.LocalPlayer;
+        if (localPlayer != null &&
+            localPlayer.TryGetComponent(out HumanCompetitorElimination elimination))
+        {
+            elimination.ResetForNewMatch();
+        }
+
         TeleportationProvider teleportationProvider = FindAnyObjectByType<TeleportationProvider>();
 
         if (teleportationProvider != null)

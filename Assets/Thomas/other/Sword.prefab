@@ -134,8 +134,9 @@ GameObject:
   - component: {fileID: 7261378509726604025}
   - component: {fileID: 3163207091774440538}
   - component: {fileID: 8678881565196138024}
-  m_Layer: 8
-  m_Name: Pole
+  - component: {fileID: 2581792982413859180}
+  m_Layer: 12
+  m_Name: Test
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -150,9 +151,9 @@ Transform:
   m_GameObject: {fileID: 4458055873815289108}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.01, y: -2.239, z: 0.016}
-  m_LocalScale: {x: 0.391662, y: 0.87036, z: 0.3829584}
-  m_ConstrainProportionsScale: 0
+  m_LocalPosition: {x: 0.01, y: -2.429, z: 0.016}
+  m_LocalScale: {x: 0.49, y: 1.0888889, z: 0.47911114}
+  m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 4398188888481345456}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -236,6 +237,19 @@ CapsuleCollider:
   m_Height: 2.2449367
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2581792982413859180
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4458055873815289108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1550d76ebfcea004493def245e24eb0b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SwordDamageTrigger
+  sameTargetCooldown: 0.5
 --- !u!1 &5712186786152767559
 GameObject:
   m_ObjectHideFlags: 0
@@ -5180,7 +5194,7 @@ Rigidbody:
   m_IsKinematic: 0
   m_Interpolate: 1
   m_Constraints: 126
-  m_CollisionDetection: 0
+  m_CollisionDetection: 2
 --- !u!114 &2732279063334279158
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5241,10 +5255,34 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+      - m_Target: {fileID: 7249902152953300739}
+        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
+        m_MethodName: SetActive
+        m_Mode: 6
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
   m_SelectExited:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 6536744360316133186}
+        m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
+        m_MethodName: SetActive
+        m_Mode: 6
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 1
+        m_CallState: 2
+      - m_Target: {fileID: 7249902152953300739}
         m_TargetAssemblyTypeName: UnityEngine.GameObject, UnityEngine
         m_MethodName: SetActive
         m_Mode: 6
@@ -5753,7 +5791,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.26, y: 3.13, z: 0.47}
+  m_Size: {x: 0.64, y: 3.13, z: 1.02}
   m_Center: {x: -0.06, y: -0.99, z: 0.0000004965007}
 --- !u!1 &8891967826615863379
 GameObject:

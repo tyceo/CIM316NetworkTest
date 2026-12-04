@@ -15,6 +15,32 @@ public class MinigameSword : NetworkBehaviour
         GrabInteractable = GetComponent<XRGrabInteractable>();
     }
 
+    public void RequestOwnerDespawn()
+    {
+        if (NetworkObject == null || !NetworkObject.IsSpawned)
+        {
+            Destroy(gameObject);
+            return;
+        }
+
+        if (IsOwner)
+        {
+            NetworkObject.Despawn(true);
+            return;
+        }
+
+        DespawnOnOwnerRpc();
+    }
+
+    [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Everyone)]
+    private void DespawnOnOwnerRpc()
+    {
+        if (NetworkObject != null && NetworkObject.IsSpawned && IsOwner)
+        {
+            NetworkObject.Despawn(true);
+        }
+    }
+
     public override void OnNetworkSpawn()
     {
         base.OnNetworkSpawn();

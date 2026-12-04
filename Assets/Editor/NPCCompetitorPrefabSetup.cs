@@ -4,7 +4,7 @@ using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.AI;
 
-[InitializeOnLoad]
+//[InitializeOnLoad]
 public static class NPCCompetitorPrefabSetup
 {
     private const string NpcPrefabPath = "Assets/Prefabs/NPC Competitor.prefab";
