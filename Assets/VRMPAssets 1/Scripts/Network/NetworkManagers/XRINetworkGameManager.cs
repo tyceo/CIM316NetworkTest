@@ -173,6 +173,7 @@ namespace XRMultiplayer
         public Action<string> OnConnectionFailedAction;
 
         public Action<ulong> OnSessionOwnerPromoted;
+        public Action<string> OnUsernameAdmissionRejected;
 
         /// <summary>
         /// Lobby Manager handles the Lobby and Relay work between players.
@@ -280,11 +281,6 @@ namespace XRMultiplayer
             NetworkManager.Singleton.OnClientStopped += LocalClientStopped;
             NetworkManager.Singleton.OnSessionOwnerPromoted += SessionOwnerPromoted;
             
-            // Subscribe to client disconnect events to detect when session owner leaves
-            if (CurrentSessionType == SessionType.DistributedAuthority)
-            {
-                NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnected;
-            }
         }
 
         void SessionOwnerPromoted(ulong sessionOwnerId)
@@ -296,34 +292,6 @@ namespace XRMultiplayer
             }
         }
         
-        /// <summary>
-        /// Called when any client disconnects. Checks if the session owner left.
-        /// </summary>
-        void OnClientDisconnected(ulong clientId)
-        {
-            if (CurrentSessionType == SessionType.DistributedAuthority)
-            {
-                // Check if the disconnected client was the session owner
-                if (clientId == NetworkManager.Singleton.CurrentSessionOwner)
-                {
-                    Utils.Log($"{k_DebugPrepend}Session owner disconnected. Shutting down all clients.", 0);
-                    PlayerHudNotification.Instance.ShowText($"<b>Status:</b> Host disconnected. Ending session.");
-                    
-                    // Disconnect everyone
-                    StartCoroutine(DisconnectAllAfterDelay());
-                }
-            }
-        }
-        
-        /// <summary>
-        /// Disconnects all players after a brief delay to show the notification.
-        /// </summary>
-        IEnumerator DisconnectAllAfterDelay()
-        {
-            yield return new WaitForSeconds(1f);
-            Disconnect();
-        }
-
         /// <summary>
         /// See <see cref="MonoBehaviour"/>.
         /// </summary>
@@ -349,7 +317,7 @@ namespace XRMultiplayer
             if (NetworkManager.Singleton != null)
             {
                 NetworkManager.Singleton.OnClientStopped -= LocalClientStopped;
-                NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
+                NetworkManager.Singleton.OnSessionOwnerPromoted -= SessionOwnerPromoted;
             }
 
             await m_SessionManager.LeaveSession();
@@ -367,9 +335,46 @@ namespace XRMultiplayer
         public virtual void OnLocalClientStarted(ulong localPlayerId)
         {
             LocalId = localPlayerId;
-            m_ConnectionState.Value = ConnectionState.Connected;
-            PlayerHudNotification.Instance.ShowText($"<b>Status:</b> Connected");
+            m_ConnectionState.Value = ConnectionState.Connecting;
+            PlayerHudNotification.Instance.ShowText("<b>Status:</b> Checking username");
             Utils.Log($"{k_DebugPrepend}Local Player Started with ID: {localPlayerId}", 0);
+        }
+
+        public virtual void UsernameAdmissionApproved(string username)
+        {
+            LocalPlayerName.Value = username;
+            m_ConnectionState.Value = ConnectionState.Connected;
+            m_Connected.Value = true;
+            ConnectionUpdated("Username approved.");
+            PlayerHudNotification.Instance.ShowText("<b>Status:</b> Connected");
+        }
+
+        public virtual async void UsernameAdmissionRejected(string reason)
+        {
+            string message = string.IsNullOrWhiteSpace(reason)
+                ? "The username could not be approved."
+                : reason;
+            ConnectionFailed(message);
+
+            if (CurrentSessionType == SessionType.DistributedAuthority)
+            {
+                await DisconnectAsync();
+            }
+            else
+            {
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+                {
+                    LeaveLocalConnection();
+                }
+
+                m_Connected.Value = false;
+                m_ConnectionState.Value = IsAuthenticated()
+                    ? ConnectionState.Authenticated
+                    : ConnectionState.None;
+            }
+
+            OnUsernameAdmissionRejected?.Invoke(message);
+            PlayerHudNotification.Instance.ShowText(message);
         }
 
         /// <summary>
@@ -590,7 +595,6 @@ namespace XRMultiplayer
             {
                 ConnectedRoomCode = session.Code;
                 ConnectedRoomName.Value = session.Name;
-                m_Connected.Value = true;
             }
         }
 

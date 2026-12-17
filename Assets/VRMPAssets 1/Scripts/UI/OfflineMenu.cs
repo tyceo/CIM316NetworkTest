@@ -47,6 +47,7 @@ namespace XRMultiplayer
         {
             ShowCustomization();
             XRINetworkGameManager.Instance.OnConnectionFailedAction += ConnectionFailed;
+            XRINetworkGameManager.Instance.OnUsernameAdmissionRejected += UsernameAdmissionRejected;
         }
 
         private void OnDestroy()
@@ -58,11 +59,14 @@ namespace XRMultiplayer
             m_VoiceChatManager.selfMuted.Subscribe(MutedChanged);
 
             XRINetworkGameManager.Instance.OnConnectionFailedAction -= ConnectionFailed;
+            XRINetworkGameManager.Instance.OnUsernameAdmissionRejected -= UsernameAdmissionRejected;
         }
 
         void SetupPlayerDefaults()
         {
-            XRINetworkGameManager.LocalPlayerName.Value = m_DefaultPlayerName;
+            string initialName = UsernameDraft.InitialUsername;
+            XRINetworkGameManager.LocalPlayerName.Value =
+                string.IsNullOrEmpty(initialName) ? m_DefaultPlayerName : initialName;
             XRINetworkGameManager.LocalPlayerColor.Value = m_PlayerColors[Random.Range(0, m_PlayerColors.Length)];
         }
 
@@ -125,6 +129,11 @@ namespace XRMultiplayer
         void ConnectionFailed(string reason)
         {
             CompleteCustomization();
+        }
+
+        void UsernameAdmissionRejected(string reason)
+        {
+            ShowCustomization();
         }
     }
 }

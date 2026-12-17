@@ -141,6 +141,15 @@ namespace XRMultiplayer
         /// </summary>
         protected VoiceChatManager m_VoiceChat;
 
+        SessionUsernameRegistry m_UsernameRegistry;
+        Renderer[] m_AdmissionRenderers;
+        bool[] m_AdmissionRendererStates;
+        Collider[] m_AdmissionColliders;
+        bool[] m_AdmissionColliderStates;
+        string m_LastRequestedUsername;
+        uint m_UsernameRequestId;
+        bool m_UsernameApproved;
+
         /// <summary>
         /// Reference to the VivoxParticipant.
         /// </summary>
@@ -235,6 +244,11 @@ namespace XRMultiplayer
                 XRINetworkGameManager.LocalPlayerName.Unsubscribe(UpdateLocalPlayerName);
                 XRINetworkGameManager.LocalPlayerColor.Unsubscribe(UpdateLocalPlayerColor);
                 m_VoiceChat.selfMuted.Unsubscribe(SelfMutedChanged);
+                SessionUsernameRegistry.RegistrySpawned -= OnUsernameRegistrySpawned;
+                if (m_UsernameRegistry != null)
+                {
+                    m_UsernameRegistry.ReservationCompleted -= OnUsernameReservationCompleted;
+                }
             }
             else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient)
             {
@@ -250,6 +264,7 @@ namespace XRMultiplayer
         public override void OnNetworkSpawn()
         {
             base.OnNetworkSpawn();
+            CacheAdmissionComponents();
             if (IsLocalPlayer)
             {
                 // Set Local Player.
@@ -274,10 +289,25 @@ namespace XRMultiplayer
                 SetupLocalPlayer();
             }
             CompleteSetup();
+            SetAdmissionVisible(!string.IsNullOrEmpty(playerName));
         }
 
         public override void OnNetworkDespawn()
         {
+            if (IsLocalPlayer)
+            {
+                SessionUsernameRegistry.RegistrySpawned -= OnUsernameRegistrySpawned;
+                if (m_UsernameRegistry != null)
+                {
+                    m_UsernameRegistry.ReservationCompleted -= OnUsernameReservationCompleted;
+                }
+
+                if (LocalPlayer == this)
+                {
+                    LocalPlayer = null;
+                }
+            }
+
             base.OnNetworkDespawn();
             PlayerHudNotification.Instance.ShowText($"<b>{m_PlayerName.Value}</b> left");
             onDisconnected?.Invoke(this);
@@ -308,11 +338,12 @@ namespace XRMultiplayer
             }
 
             m_PlayerColor.Value = XRINetworkGameManager.LocalPlayerColor.Value;
-            m_PlayerName.Value = new FixedString128Bytes(XRINetworkGameManager.LocalPlayerName.Value);
+            m_PlayerName.Value = new FixedString128Bytes(string.Empty);
             XRINetworkGameManager.LocalPlayerColor.Subscribe(UpdateLocalPlayerColor);
             XRINetworkGameManager.LocalPlayerName.Subscribe(UpdateLocalPlayerName);
             m_VoiceChat.selfMuted.Subscribe(SelfMutedChanged);
             m_VoiceChat.ToggleSelfMute(true, true);
+            RequestUsernameReservation(XRINetworkGameManager.LocalPlayerName.Value);
 
             onSpawnedLocal?.Invoke();
         }
@@ -343,7 +374,132 @@ namespace XRMultiplayer
         /// <remarks>Only called on Local Player.</remarks>
         protected virtual void UpdateLocalPlayerName(string name)
         {
-            m_PlayerName.Value = new FixedString128Bytes(XRINetworkGameManager.LocalPlayerName.Value);
+            if (!m_UsernameApproved)
+            {
+                RequestUsernameReservation(name);
+            }
+        }
+
+        void RequestUsernameReservation(string requestedName)
+        {
+            if (!IsLocalPlayer || string.IsNullOrEmpty(requestedName))
+            {
+                return;
+            }
+
+            if (!UsernameDraft.TryNormalize(requestedName, out string normalized, out string error))
+            {
+                XRINetworkGameManager.Instance.UsernameAdmissionRejected(error);
+                return;
+            }
+
+            if (m_UsernameRegistry == null)
+            {
+                m_UsernameRegistry = SessionUsernameRegistry.Instance;
+                if (m_UsernameRegistry != null)
+                {
+                    m_UsernameRegistry.ReservationCompleted += OnUsernameReservationCompleted;
+                }
+            }
+
+            if (m_UsernameRegistry == null || !m_UsernameRegistry.IsSpawned)
+            {
+                SessionUsernameRegistry.RegistrySpawned -= OnUsernameRegistrySpawned;
+                SessionUsernameRegistry.RegistrySpawned += OnUsernameRegistrySpawned;
+                return;
+            }
+
+            if (string.Equals(m_LastRequestedUsername, normalized, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            m_LastRequestedUsername = normalized;
+            m_UsernameRequestId++;
+            m_UsernameRegistry.RequestReservation(normalized, m_UsernameRequestId);
+        }
+
+        void OnUsernameRegistrySpawned(SessionUsernameRegistry registry)
+        {
+            if (!IsLocalPlayer || registry == null)
+            {
+                return;
+            }
+
+            SessionUsernameRegistry.RegistrySpawned -= OnUsernameRegistrySpawned;
+            m_UsernameRegistry = registry;
+            m_UsernameRegistry.ReservationCompleted += OnUsernameReservationCompleted;
+            m_LastRequestedUsername = null;
+            RequestUsernameReservation(XRINetworkGameManager.LocalPlayerName.Value);
+        }
+
+        void OnUsernameReservationCompleted(
+            uint requestId,
+            bool approved,
+            string username,
+            string reason)
+        {
+            if (!IsLocalPlayer || requestId != m_UsernameRequestId)
+            {
+                return;
+            }
+
+            if (!approved)
+            {
+                XRINetworkGameManager.Instance.UsernameAdmissionRejected(reason);
+                return;
+            }
+
+            m_UsernameApproved = true;
+            UsernameDraft.MarkApproved(username);
+            m_PlayerName.Value = new FixedString128Bytes(username);
+            XRINetworkGameManager.Instance.UsernameAdmissionApproved(username);
+        }
+
+        void CacheAdmissionComponents()
+        {
+            m_AdmissionRenderers = GetComponentsInChildren<Renderer>(true);
+            m_AdmissionRendererStates = new bool[m_AdmissionRenderers.Length];
+            for (int i = 0; i < m_AdmissionRenderers.Length; i++)
+            {
+                m_AdmissionRendererStates[i] = m_AdmissionRenderers[i].enabled;
+            }
+
+            m_AdmissionColliders = GetComponentsInChildren<Collider>(true);
+            m_AdmissionColliderStates = new bool[m_AdmissionColliders.Length];
+            for (int i = 0; i < m_AdmissionColliders.Length; i++)
+            {
+                m_AdmissionColliderStates[i] = m_AdmissionColliders[i].enabled;
+            }
+        }
+
+        void SetAdmissionVisible(bool visible)
+        {
+            if (m_AdmissionRenderers == null)
+            {
+                CacheAdmissionComponents();
+            }
+
+            for (int i = 0; i < m_AdmissionRenderers.Length; i++)
+            {
+                if (m_AdmissionRenderers[i] != null)
+                {
+                    m_AdmissionRenderers[i].enabled = visible && m_AdmissionRendererStates[i];
+                }
+            }
+
+            for (int i = 0; i < m_AdmissionColliders.Length; i++)
+            {
+                if (m_AdmissionColliders[i] != null)
+                {
+                    m_AdmissionColliders[i].enabled = visible && m_AdmissionColliderStates[i];
+                }
+            }
+
+            if (m_PlayerNameTag != null)
+            {
+                m_PlayerNameTag.gameObject.SetActive(visible && !IsLocalPlayer);
+            }
         }
 
         /// <summary>
@@ -380,17 +536,19 @@ namespace XRMultiplayer
         /// </summary><remarks>Invokes the callback <see cref="onNameUpdated"/>.</remarks>
         void UpdatePlayerName(FixedString128Bytes oldName, FixedString128Bytes currentName)
         {
-            onNameUpdated?.Invoke(currentName.ToString());
+            string currentUsername = currentName.ToString();
+            onNameUpdated?.Invoke(currentUsername);
+            SetAdmissionVisible(!string.IsNullOrEmpty(currentUsername));
 
-            if (!m_InitialConnected & !string.IsNullOrEmpty(currentName.ToString()))
+            if (!m_InitialConnected & !string.IsNullOrEmpty(currentUsername))
             {
                 m_InitialConnected = true;
                 if (!IsLocalPlayer)
-                    PlayerHudNotification.Instance.ShowText($"<b>{playerName}</b> joined");
+                    PlayerHudNotification.Instance.ShowText($"<b>{currentUsername}</b> joined");
             }
 
             if (m_UpdateObjectName)
-                gameObject.name = currentName.ToString();
+                gameObject.name = currentUsername;
         }
 
         /// <summary>

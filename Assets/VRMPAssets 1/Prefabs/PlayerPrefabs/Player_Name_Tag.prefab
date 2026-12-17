@@ -5500,7 +5500,7 @@ MonoBehaviour:
   m_voiceParticles:
   - {fileID: 582350603016708191}
   - {fileID: 3440135356568323785}
-  m_MaxDistanceThreshold: 4.5
+  m_MaxDistanceThreshold: 15
   m_MinDistanceThreshold: 0.75
   m_GameObjectToHide: {fileID: 2046409980490938567}
   m_GameObjectDetailsToDeactivate:

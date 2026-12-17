@@ -6,7 +6,7 @@ namespace XRMultiplayer
     public class WorldCanvas : MonoBehaviour
     {
         [SerializeField] Transform m_PlayerNameTagsParent;
-        [SerializeField] float m_nameTagOffsetHeight = 0.3f;
+        [SerializeField] float m_nameTagOffsetHeight = 0.25f;
         readonly Dictionary<PlayerNameTag, XRINetworkPlayer> playerDictionary = new Dictionary<PlayerNameTag, XRINetworkPlayer>();
 
         private void Start()

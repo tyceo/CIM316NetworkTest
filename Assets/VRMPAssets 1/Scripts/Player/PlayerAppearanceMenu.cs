@@ -39,7 +39,22 @@ namespace XRMultiplayer
         /// <param name="text"></param>
         public void SubmitNewPlayerName(string text)
         {
-            XRINetworkGameManager.LocalPlayerName.Value = text;
+            if (XRINetworkGameManager.Connected.Value)
+            {
+                PlayerHudNotification.Instance.ShowText("Your name cannot be changed while connected.");
+                m_PlayerNameInputField.SetTextWithoutNotify(XRINetworkGameManager.LocalPlayerName.Value);
+                return;
+            }
+
+            if (!UsernameDraft.TryNormalize(text, out string normalized, out string error))
+            {
+                PlayerHudNotification.Instance.ShowText(error);
+                m_PlayerNameInputField.SetTextWithoutNotify(XRINetworkGameManager.LocalPlayerName.Value);
+                return;
+            }
+
+            UsernameDraft.SetPendingUsername(normalized);
+            XRINetworkGameManager.LocalPlayerName.Value = normalized;
         }
 
         /// <summary>

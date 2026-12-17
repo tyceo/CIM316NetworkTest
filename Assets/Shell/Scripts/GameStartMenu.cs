@@ -21,18 +21,77 @@ public class GameStartMenu : MonoBehaviour
 
     public List<Button> returnButtons;
 
+    MainMenuUsernameInput m_UsernameInput;
+
     void Start()
     {
         EnableMainMenu();
 
-        startButton.onClick.AddListener(StartGame);
-        howToPlayButton.onClick.AddListener(StartHowToPlay);
-        cosmeticsButton.onClick.AddListener(EnableCosmetics);
-        quitButton.onClick.AddListener(QuitGame);
-
-        foreach (var item in returnButtons)
+        m_UsernameInput = GetComponent<MainMenuUsernameInput>();
+        if (startButton != null)
         {
-            item.onClick.AddListener(EnableMainMenu);
+            startButton.onClick.AddListener(StartGame);
+        }
+
+        if (howToPlayButton != null &&
+            howToPlayButton.onClick.GetPersistentEventCount() == 0)
+        {
+            howToPlayButton.onClick.AddListener(StartHowToPlay);
+        }
+
+        if (cosmeticsButton != null && cosmetics != null)
+        {
+            cosmeticsButton.onClick.AddListener(EnableCosmetics);
+        }
+
+        if (quitButton != null && quitButton.onClick.GetPersistentEventCount() == 0)
+        {
+            quitButton.onClick.AddListener(QuitGame);
+        }
+
+        if (returnButtons != null)
+        {
+            foreach (var item in returnButtons)
+            {
+                if (item != null)
+                {
+                    item.onClick.AddListener(EnableMainMenu);
+                }
+            }
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (startButton != null)
+        {
+            startButton.onClick.RemoveListener(StartGame);
+        }
+
+        if (howToPlayButton != null)
+        {
+            howToPlayButton.onClick.RemoveListener(StartHowToPlay);
+        }
+
+        if (cosmeticsButton != null)
+        {
+            cosmeticsButton.onClick.RemoveListener(EnableCosmetics);
+        }
+
+        if (quitButton != null)
+        {
+            quitButton.onClick.RemoveListener(QuitGame);
+        }
+
+        if (returnButtons != null)
+        {
+            foreach (var item in returnButtons)
+            {
+                if (item != null)
+                {
+                    item.onClick.RemoveListener(EnableMainMenu);
+                }
+            }
         }
     }
 
@@ -43,8 +102,14 @@ public class GameStartMenu : MonoBehaviour
 
     public void StartGame()
     {
+        if (m_UsernameInput == null)
+        {
+            Debug.LogError("MainMenuUsernameInput is missing from the Game Menu UI.", this);
+            return;
+        }
+
         HideAll();
-        SceneTransitionManager.singleton.GoToSceneAsync(gameSceneIndex);
+        m_UsernameInput.Open();
     }
 
     public void StartHowToPlay()

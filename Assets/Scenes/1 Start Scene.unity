@@ -1380,19 +1380,7 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 448256130}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 448256133}
-        m_TargetAssemblyTypeName: StartingGame, Assembly-CSharp
-        m_MethodName: LoadBasicScene
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
 --- !u!114 &448256130
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2153,6 +2141,26 @@ Transform:
   - {fileID: 419299327}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &920000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1212402841}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17a29cc39e0440f8a5cab386b4a7c233, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_MainMenu: {fileID: 1163744328}
+  m_InputFieldPrefab: {fileID: 100100000, guid: fce5d703064a3e147ae724820b0529e8,
+    type: 3}
+  m_GlobalKeyboardManagerPrefab: {fileID: 100100000, guid: 763522a439f36ac4d881f5652181a2ee,
+    type: 3}
+  m_FontAsset: {fileID: 11400000, guid: 4eb5a92af09384b5ab2e19acb189c018, type: 2}
+  m_PanelSprite: {fileID: 21300000, guid: e45f8f823c093d941855bb23b53b9414, type: 3}
+  m_GameSceneIndex: 1
 --- !u!1001 &1066214984
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2716,6 +2724,7 @@ GameObject:
   - component: {fileID: 1212402843}
   - component: {fileID: 1212402846}
   - component: {fileID: 1212402847}
+  - component: {fileID: 920000002}
   m_Layer: 5
   m_Name: Game Menu UI
   m_TagString: Untagged

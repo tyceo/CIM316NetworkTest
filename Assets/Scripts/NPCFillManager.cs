@@ -249,6 +249,15 @@ public class NPCFillManager : NetworkBehaviour
             NPCCompetitor competitor = npc.GetComponent<NPCCompetitor>();
             networkObject.Spawn(destroyWithScene: true);
             competitor.InitializeCompetitor(humanCount + npcIndex);
+            if (npc.TryGetComponent(out NPCNameTag nameTag))
+            {
+                nameTag.SetDisplayNumber(npcIndex + 1);
+            }
+            else
+            {
+                Debug.LogError("NPC prefab is missing its NPCNameTag component.", npc);
+            }
+
             spawnedCompetitors.Add(competitor);
         }
 
