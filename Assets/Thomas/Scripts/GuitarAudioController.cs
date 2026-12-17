@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 using XRMultiplayer;
 
 public class GuitarAudioController : NetworkBehaviour
@@ -15,27 +17,27 @@ public class GuitarAudioController : NetworkBehaviour
     [SerializeField, Range(0f, 1f)] private float hitVolume = 1f;
     [SerializeField, Range(0f, 1f)] private float explosionVolume = 0.8f;
 
-    [SerializeField, Header("Playback Settings")]
-    private bool loopMusic = true;
-
     private AudioSource musicSource;
     private AudioSource impactSource;
     private MinigameManager minigameManager;
-    private NetworkBaseInteractable networkInteractable;
+    private XRGrabInteractable guitarGrabInteractable;
 
-    private readonly NetworkVariable<bool> guitarMusicStarted =
-        new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+    private readonly NetworkVariable<bool> guitarMusicRequested =
+        new(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     private readonly HashSet<ulong> impactedVictims = new();
 
     private AudioSource suppressedBackgroundSource;
     private bool backgroundSuppressed;
     private bool wasBackgroundPlaying;
     private bool isSwordRoundActive;
+    private bool swordRoundHasEnded;
+    private bool pickupRequestPending;
+    private bool pickupRequestSent;
     private float lastImpactTime = float.NegativeInfinity;
 
     private void Awake()
     {
-        networkInteractable = GetComponent<NetworkBaseInteractable>();
+        guitarGrabInteractable = GetComponent<XRGrabInteractable>();
 
         musicSource = GetMusicSource();
         impactSource = GetImpactSource();
@@ -53,13 +55,16 @@ public class GuitarAudioController : NetworkBehaviour
             minigameManager.minigameRunning.OnValueChanged += OnSwordRoundStateChanged;
         }
 
-        if (networkInteractable != null)
+        if (guitarGrabInteractable != null)
         {
-            networkInteractable.OnInteractingChanged.AddListener(OnInteractingChanged);
-            OnInteractingChanged(networkInteractable.isInteracting);
+            guitarGrabInteractable.selectEntered.AddListener(OnGuitarGrabbed);
+        }
+        else
+        {
+            Debug.LogError("GuitarAudioController requires an XRGrabInteractable.", this);
         }
 
-        guitarMusicStarted.OnValueChanged += OnGuitarMusicStartedChanged;
+        guitarMusicRequested.OnValueChanged += OnGuitarMusicRequestedChanged;
         ApplyRoundState();
         ApplyGuitarMusicState();
     }
@@ -72,14 +77,27 @@ public class GuitarAudioController : NetworkBehaviour
             minigameManager.minigameRunning.OnValueChanged -= OnSwordRoundStateChanged;
         }
 
-        if (networkInteractable != null)
+        if (guitarGrabInteractable != null)
         {
-            networkInteractable.OnInteractingChanged.RemoveListener(OnInteractingChanged);
+            guitarGrabInteractable.selectEntered.RemoveListener(OnGuitarGrabbed);
         }
 
-        guitarMusicStarted.OnValueChanged -= OnGuitarMusicStartedChanged;
+        guitarMusicRequested.OnValueChanged -= OnGuitarMusicRequestedChanged;
+        ClearPickupRequest();
         CleanupAudio();
         base.OnNetworkDespawn();
+    }
+
+    public override void OnGainedOwnership()
+    {
+        base.OnGainedOwnership();
+
+        if (pickupRequestSent && !guitarMusicRequested.Value && !swordRoundHasEnded)
+        {
+            pickupRequestPending = true;
+            pickupRequestSent = false;
+            RecordMusicStartRequest();
+        }
     }
 
     private void Update()
@@ -113,75 +131,101 @@ public class GuitarAudioController : NetworkBehaviour
             {
                 SuppressBackgroundMusic();
             }
+
+            ApplyGuitarMusicState();
             return;
         }
 
         isSwordRoundActive = swordRoundActive;
+        Debug.Log($"Sword round active state changed: {isSwordRoundActive}.", this);
+
         if (isSwordRoundActive)
         {
+            swordRoundHasEnded = false;
             impactedVictims.Clear();
-            if (IsServer)
-            {
-                guitarMusicStarted.Value = false;
-            }
             SuppressBackgroundMusic();
+            ApplyGuitarMusicState();
         }
         else
         {
-            if (IsServer)
+            swordRoundHasEnded = true;
+            ClearPickupRequest();
+            if (HasAuthority && guitarMusicRequested.Value)
             {
-                guitarMusicStarted.Value = false;
+                guitarMusicRequested.Value = false;
             }
+
             StopGuitarMusic();
             impactedVictims.Clear();
             RestoreBackgroundMusic();
         }
     }
 
-    private void OnInteractingChanged(bool isInteracting)
+    private void OnGuitarGrabbed(SelectEnterEventArgs args)
     {
-        if (!isInteracting || !IsSpawned || !isSwordRoundActive)
+        string interactorName = args.interactorObject.transform.name;
+        Debug.Log($"XR grab detected by {interactorName}.", this);
+
+        if (!IsSpawned || swordRoundHasEnded || guitarMusicRequested.Value ||
+            pickupRequestPending || pickupRequestSent)
         {
             return;
         }
 
-        if (IsServer)
+        pickupRequestPending = true;
+        Debug.Log("Music start requested by guitar pickup.", this);
+
+        if (HasAuthority)
         {
-            StartGuitarMusicForRound();
+            RecordMusicStartRequest();
         }
         else
         {
             RequestStartGuitarMusicRpc();
+            pickupRequestSent = true;
         }
     }
 
-    [Rpc(SendTo.Server, RequireOwnership = false)]
+    [Rpc(SendTo.Authority, InvokePermission = RpcInvokePermission.Everyone)]
     private void RequestStartGuitarMusicRpc()
     {
-        if (isSwordRoundActive)
-        {
-            StartGuitarMusicForRound();
-        }
+        RecordMusicStartRequest();
     }
 
-    private void StartGuitarMusicForRound()
+    private void RecordMusicStartRequest()
     {
-        if (!IsServer || !isSwordRoundActive || guitarMusicStarted.Value)
+        if (!HasAuthority || !IsSpawned || swordRoundHasEnded ||
+            guitarMusicRequested.Value)
         {
             return;
         }
 
-        guitarMusicStarted.Value = true;
+        pickupRequestPending = false;
+        pickupRequestSent = true;
+        guitarMusicRequested.Value = true;
+        ApplyGuitarMusicState();
     }
 
-    private void OnGuitarMusicStartedChanged(bool previousValue, bool newValue)
+    private void OnGuitarMusicRequestedChanged(bool previousValue, bool newValue)
     {
+        Debug.Log($"Network music state changed: {previousValue} -> {newValue}.", this);
+
+        if (newValue)
+        {
+            pickupRequestPending = false;
+            pickupRequestSent = true;
+        }
+        else if (!isSwordRoundActive)
+        {
+            ClearPickupRequest();
+        }
+
         ApplyGuitarMusicState();
     }
 
     private void ApplyGuitarMusicState()
     {
-        if (isSwordRoundActive && guitarMusicStarted.Value)
+        if (isSwordRoundActive && guitarMusicRequested.Value)
         {
             PlayGuitarMusic();
         }
@@ -195,6 +239,7 @@ public class GuitarAudioController : NetworkBehaviour
     {
         if (guitarMusic == null || musicSource == null)
         {
+            Debug.LogWarning("Cannot start guitar music because its clip or AudioSource is missing.", this);
             return;
         }
 
@@ -204,10 +249,11 @@ public class GuitarAudioController : NetworkBehaviour
         }
 
         musicSource.clip = guitarMusic;
-        musicSource.loop = loopMusic;
+        musicSource.loop = true;
         musicSource.volume = musicVolume;
         musicSource.time = 0f;
         musicSource.Play();
+        Debug.Log("Guitar music started.", this);
     }
 
     private void StopGuitarMusic()
@@ -217,8 +263,19 @@ public class GuitarAudioController : NetworkBehaviour
             return;
         }
 
+        bool wasPlaying = musicSource.isPlaying;
         musicSource.Stop();
         musicSource.time = 0f;
+        if (wasPlaying)
+        {
+            Debug.Log("Guitar music stopped.", this);
+        }
+    }
+
+    private void ClearPickupRequest()
+    {
+        pickupRequestPending = false;
+        pickupRequestSent = false;
     }
 
     public void RequestImpact(NetworkObject victim)
@@ -300,8 +357,7 @@ public class GuitarAudioController : NetworkBehaviour
     {
         if (musicSource != null)
         {
-            musicSource.Stop();
-            musicSource.time = 0f;
+            StopGuitarMusic();
         }
         if (impactSource != null)
         {
@@ -316,14 +372,14 @@ public class GuitarAudioController : NetworkBehaviour
         if (sources.Length > 0)
         {
             sources[0].playOnAwake = false;
-            sources[0].loop = loopMusic;
+            sources[0].loop = true;
             sources[0].spatialBlend = 0f;
             return sources[0];
         }
 
         AudioSource source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
-        source.loop = loopMusic;
+        source.loop = true;
         source.spatialBlend = 0f;
         return source;
     }
@@ -351,7 +407,7 @@ public class GuitarAudioController : NetworkBehaviour
         if (musicSource != null)
         {
             musicSource.playOnAwake = false;
-            musicSource.loop = loopMusic;
+            musicSource.loop = true;
             musicSource.volume = musicVolume;
             musicSource.spatialBlend = 0f;
         }
