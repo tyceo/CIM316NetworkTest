@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,8 +22,8 @@ public class MainMenuUsernameInput : MonoBehaviour
 
     void Awake()
     {
-        EnsureKeyboardManager();
-        BuildPage();
+        bool keyboardInitialized = EnsureKeyboardManager();
+        BuildPage(keyboardInitialized);
     }
 
     void OnDestroy()
@@ -102,21 +103,89 @@ public class MainMenuUsernameInput : MonoBehaviour
         m_ContinueButton.interactable = valid && !m_IsTransitioning;
     }
 
-    void EnsureKeyboardManager()
+    bool EnsureKeyboardManager()
     {
-        if (GlobalNonNativeKeyboard.instance == null)
+        GlobalNonNativeKeyboard keyboardManager = GlobalNonNativeKeyboard.instance;
+        if (keyboardManager != null)
         {
-            if (m_GlobalKeyboardManagerPrefab == null)
+            if (keyboardManager.keyboard != null)
             {
-                Debug.LogError("A global XR keyboard manager prefab is required for the username field.", this);
-                return;
+                return true;
             }
 
-            Instantiate(m_GlobalKeyboardManagerPrefab);
+            Debug.LogError(
+                "The existing global XR keyboard manager has no XRKeyboard. The username page will remain available for desktop keyboard input.",
+                this);
+            return false;
         }
+
+        keyboardManager = FindFirstObjectByType<GlobalNonNativeKeyboard>(FindObjectsInactive.Include);
+        if (keyboardManager != null)
+        {
+            if (!keyboardManager.enabled)
+            {
+                keyboardManager.enabled = true;
+            }
+
+            if (!keyboardManager.gameObject.activeSelf)
+            {
+                keyboardManager.gameObject.SetActive(true);
+            }
+
+            if (!keyboardManager.gameObject.activeInHierarchy)
+            {
+                Debug.LogError(
+                    "The existing global XR keyboard manager is under an inactive parent. The username page will remain available for desktop keyboard input.",
+                    this);
+                return false;
+            }
+
+            return true;
+        }
+
+        if (m_GlobalKeyboardManagerPrefab == null)
+        {
+            Debug.LogError(
+                "A global XR keyboard manager prefab is required for VR text entry.",
+                this);
+            return false;
+        }
+
+        GlobalNonNativeKeyboard keyboardManagerPrefab =
+            m_GlobalKeyboardManagerPrefab.GetComponent<GlobalNonNativeKeyboard>();
+        if (keyboardManagerPrefab == null)
+        {
+            Debug.LogError(
+                "The configured keyboard manager prefab does not contain a GlobalNonNativeKeyboard component.",
+                this);
+            return false;
+        }
+
+        try
+        {
+            keyboardManager = Instantiate(keyboardManagerPrefab);
+        }
+        catch (InvalidCastException exception)
+        {
+            Debug.LogError(
+                "XR keyboard initialization failed. The username page will still be available for desktop keyboard input.",
+                this);
+            Debug.LogException(exception, this);
+            return false;
+        }
+
+        if (keyboardManager == null || keyboardManager.keyboard == null)
+        {
+            Debug.LogError(
+                "The global XR keyboard manager did not initialize its XRKeyboard. The username page will still be available for desktop keyboard input.",
+                this);
+            return false;
+        }
+
+        return true;
     }
 
-    void BuildPage()
+    void BuildPage(bool keyboardInitialized)
     {
         Canvas canvas = GetComponent<Canvas>();
         if (canvas == null || m_InputFieldPrefab == null)
@@ -191,8 +260,15 @@ public class MainMenuUsernameInput : MonoBehaviour
         XRKeyboardDisplay keyboardDisplay = inputObject.GetComponentInChildren<XRKeyboardDisplay>(true);
         if (keyboardDisplay != null)
         {
-            keyboardDisplay.inputField = m_InputField;
-            keyboardDisplay.monitorInputFieldCharacterLimit = true;
+            if (keyboardInitialized)
+            {
+                keyboardDisplay.inputField = m_InputField;
+                keyboardDisplay.monitorInputFieldCharacterLimit = true;
+            }
+            else
+            {
+                keyboardDisplay.enabled = false;
+            }
         }
 
         m_ValidationText = CreateLabel(
